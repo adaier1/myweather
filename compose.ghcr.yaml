@@ -8,11 +8,11 @@ services:
     image: ghcr.io/adaier1/myweather:latest
     container_name: weather-bigscreen
     ports:
-      - "8080:8080"
+      - "8080:8080"                 # 宿主机 8080 → 容器内 8080
     environment:
-      WEATHER_ADDR: ":8080"
+      WEATHER_ADDR: ":8080"         # 容器内监听地址，固定 8080
       WEATHER_DEFAULT_CITY: "wenzhou"
-      WEATHER_DEFAULT_SOURCE: "open-meteo"
+      WEATHER_DEFAULT_SOURCE: "open-meteo"      # 免密钥，开箱即用
       WEATHER_FALLBACK_SOURCES: "open-meteo,qweather,openweathermap,mock"
       WEATHER_ENABLE_FALLBACK: "true"
       WEATHER_CACHE_TTL: "10m"
@@ -22,7 +22,7 @@ services:
       OPEN_METEO_BASE_URL: "https://api.open-meteo.com/v1"
       OPENWEATHERMAP_BASE_URL: "https://api.openweathermap.org/data/3.0"
     volumes:
-      - weather-data:/app/data
+      - weather-data:/app/data     # 网页里保存的数据源配置持久化在此
     restart: unless-stopped
 
 volumes:

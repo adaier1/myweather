@@ -29,17 +29,45 @@
 
 ## 快速开始
 
-### 1. Docker Compose（推荐）
+### 1. Docker Compose（推荐，无需 .env）
 
-```bash
-cp .env.example .env        # 可选：只填城市、端口等默认值；数据源可启动后在网页里设置
-docker compose up -d --build
-# 打开 http://localhost:8080
-docker compose logs -f weather-bigscreen
-docker compose down
+下面是仓库里 `compose.ghcr.yaml` 的完整内容，直接拉取 GHCR 镜像，环境变量全部写死、没有任何 `${...}` 变量引用，也不需要 `.env` 文件：
+
+```yaml
+services:
+  weather-bigscreen:
+    image: ghcr.io/adaier1/myweather:latest
+    container_name: weather-bigscreen
+    ports:
+      - "8080:8080"                 # 宿主机 8080 → 容器内 8080
+    environment:
+      WEATHER_ADDR: ":8080"         # 容器内监听地址，固定 8080
+      WEATHER_DEFAULT_CITY: "wenzhou"
+      WEATHER_DEFAULT_SOURCE: "open-meteo"      # 免密钥，开箱即用
+      WEATHER_FALLBACK_SOURCES: "open-meteo,qweather,openweathermap,mock"
+      WEATHER_ENABLE_FALLBACK: "true"
+      WEATHER_CACHE_TTL: "10m"
+      WEATHER_HTTP_TIMEOUT: "12s"
+      CORS_ALLOWED_ORIGINS: "*"
+      WEATHER_SETTINGS_FILE: "/app/data/settings.json"
+      OPEN_METEO_BASE_URL: "https://api.open-meteo.com/v1"
+      OPENWEATHERMAP_BASE_URL: "https://api.openweathermap.org/data/3.0"
+    volumes:
+      - weather-data:/app/data     # 网页里保存的数据源配置持久化在此
+    restart: unless-stopped
+
+volumes:
+  weather-data:
 ```
 
-> 网页里保存的数据源配置会写入容器内 `/app/data/settings.json`，由 compose 的命名卷 `weather-data` 持久化。执行 `docker compose down` 不会丢失；只有显式 `docker compose down -v` 才会删除该卷。
+```bash
+docker compose -f compose.ghcr.yaml up -d
+# 打开 http://localhost:8080
+docker compose -f compose.ghcr.yaml logs -f weather-bigscreen
+docker compose -f compose.ghcr.yaml down
+```
+
+> 数据源 API Key 等敏感项不写进文件，在网页右上角「数据源」里设置，会写入容器内 `/app/data/settings.json`，由命名卷 `weather-data` 持久化。`docker compose -f compose.ghcr.yaml down` 不会丢失；只有显式加 `-v` 才会删除该卷。
 
 ### 2. Docker CLI
 
@@ -47,12 +75,11 @@ docker compose down
 docker build --build-arg VERSION=3.0.0 -t weather-bigscreen:3.0.0 .
 docker run -d --name weather-bigscreen \
   -p 8080:8080 \
-  --env-file .env \
   -v weather-data:/app/data \
   weather-bigscreen:3.0.0
 ```
 
-> `PORT` 仅用于 docker compose 的宿主机端口映射，容器内始终监听 `8080`（由 `WEATHER_ADDR=:8080` 指定）。
+> 不依赖 `.env`：默认数据源 Open-Meteo 免密钥，其它数据源在网页里设置即可。容器内始终监听 `8080`（由 `WEATHER_ADDR=:8080` 指定），宿主机端口由 `-p` 左侧决定。
 
 ### 3. 本地直接运行
 
