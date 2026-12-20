@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <meta name="description" content="未来七天天气可视化大屏：气温走势、降水概率、紫外线与穿衣防晒建议，支持网页直接配置和切换数据源。">
+  <title>温州 · 未来七天天气</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%231a5fd0'/%3E%3Ccircle cx='25' cy='25' r='10' fill='%23ffd166'/%3E%3Cpath d='M20 47h26a9 9 0 0 0 1.5-17.9A14 14 0 0 0 21 31a8 8 0 0 0-1 16z' fill='%23eaf7ff'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/assets/styles.css">
+</head>
+<body>
+
+<!-- Inline SVG sprite: weather + UI icons, no external assets. -->
+<svg class="svg-sprite" aria-hidden="true" focusable="false" width="0" height="0">
+  <defs>
+    <linearGradient id="g-sun" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffe7a0"/><stop offset="1" stop-color="#f5a623"/>
+    </linearGradient>
+    <radialGradient id="g-sun-glow">
+      <stop offset="0" stop-color="#ffd166" stop-opacity=".32"/><stop offset="1" stop-color="#ffd166" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="g-cloud" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f2faff"/><stop offset="1" stop-color="#7fb9da"/>
+    </linearGradient>
+    <linearGradient id="g-cloud-dim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#bfdcec"/><stop offset="1" stop-color="#6393b1"/>
+    </linearGradient>
+    <linearGradient id="g-moon" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fff6d8"/><stop offset="1" stop-color="#f2c062"/>
+    </linearGradient>
+    <linearGradient id="g-rain" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#74d6f2"/><stop offset="1" stop-color="#2a98d3"/>
+    </linearGradient>
+    <mask id="moonMask">
+      <rect width="64" height="64" fill="#fff"/>
+      <circle cx="40.5" cy="24.5" r="13.5" fill="#000"/>
+    </mask>
+    <path id="cloudShape" d="M19 48h27a9.5 9.5 0 0 0 1.6-18.9A14.5 14.5 0 0 0 20.2 31 8.6 8.6 0 0 0 19 48Z"/>
+
+    <symbol id="wi-sunny" viewBox="0 0 64 64">
+      <circle cx="32" cy="32" r="28" fill="url(#g-sun-glow)"/>
+      <g stroke="#f3b63a" stroke-width="3.4" stroke-linecap="round">
+        <line x1="32" y1="7.5" x2="32" y2="13.5"/><line x1="32" y1="50.5" x2="32" y2="56.5"/>
+        <line x1="7.5" y1="32" x2="13.5" y2="32"/><line x1="50.5" y1="32" x2="56.5" y2="32"/>
+        <line x1="14.7" y1="14.7" x2="18.9" y2="18.9"/><line x1="45.1" y1="45.1" x2="49.3" y2="49.3"/>
+        <line x1="49.3" y1="14.7" x2="45.1" y2="18.9"/><line x1="18.9" y1="45.1" x2="14.7" y2="49.3"/>
+      </g>
+      <circle cx="32" cy="32" r="13" fill="url(#g-sun)"/>
+      <ellipse cx="28" cy="27.5" rx="4.2" ry="2.6" fill="#fff" opacity=".42" transform="rotate(-28 28 27.5)"/>
+    </symbol>
+
+    <symbol id="wi-clear-night" viewBox="0 0 64 64">
+      <circle cx="31" cy="34" r="27" fill="url(#g-sun-glow)" opacity=".5"/>
+      <circle cx="31" cy="33" r="17.5" fill="url(#g-moon)" mask="url(#moonMask)"/>
+      <circle cx="48" cy="16" r="1.8" fill="#e7b354"/>
+      <circle cx="53.5" cy="27" r="1.2" fill="#e7b354" opacity=".8"/>
+      <circle cx="15" cy="15" r="1.4" fill="#e7b354" opacity=".8"/>
+      <circle cx="46" cy="46" r="1.2" fill="#e7b354" opacity=".7"/>
+    </symbol>
+
+    <symbol id="wi-partly-cloudy" viewBox="0 0 64 64">
+      <g stroke="#f3b63a" stroke-width="2.8" stroke-linecap="round">
+        <line x1="24" y1="3.5" x2="24" y2="8"/><line x1="24" y1="40" x2="24" y2="44.5"/>
+        <line x1="3.5" y1="24" x2="8" y2="24"/><line x1="40" y1="24" x2="44.5" y2="24"/>
+        <line x1="9.5" y1="9.5" x2="12.7" y2="12.7"/><line x1="35.3" y1="35.3" x2="38.5" y2="38.5"/>
+        <line x1="38.5" y1="9.5" x2="35.3" y2="12.7"/><line x1="12.7" y1="35.3" x2="9.5" y2="38.5"/>
+      </g>
+      <circle cx="24" cy="24" r="10" fill="url(#g-sun)"/>
+      <use href="#cloudShape" x="5" y="6" fill="url(#g-cloud)"/>
+    </symbol>
+
+    <symbol id="wi-partly-cloudy-night" viewBox="0 0 64 64">
+      <circle cx="25" cy="25" r="22" fill="url(#g-sun-glow)" opacity=".4"/>
+      <circle cx="25" cy="25" r="12.5" fill="url(#g-moon)" mask="url(#moonMask)"/>
+      <circle cx="42" cy="11" r="1.5" fill="#e7b354"/>
+      <circle cx="9" cy="12" r="1.1" fill="#e7b354" opacity=".8"/>
+      <use href="#cloudShape" x="6" y="8" fill="url(#g-cloud)"/>
+    </symbol>
+
+    <symbol id="wi-cloudy" viewBox="0 0 64 64">
+      <use href="#cloudShape" x="-5" y="-9" fill="url(#g-cloud-dim)" opacity=".8"/>
+      <use href="#cloudShape" x="3" y="3" fill="url(#g-cloud)"/>
+    </symbol>
+
+    <symbol id="wi-fog" viewBox="0 0 64 64">
+      <use href="#cloudShape" x="0" y="-8" fill="url(#g-cloud)" opacity=".95"/>
+      <g stroke="#8db3c9" stroke-width="3.2" stroke-linecap="round">
+        <line x1="16" y1="47" x2="46" y2="47" opacity=".95"/>
+        <line x1="21" y1="53.5" x2="52" y2="53.5" opacity=".7"/>
+        <line x1="14" y1="60" x2="38" y2="60" opacity=".45"/>
+      </g>
+    </symbol>
+
+    <symbol id="wi-drizzle" viewBox="0 0 64 64">
+      <use href="#cloudShape" x="0" y="-7" fill="url(#g-cloud)"/>
+      <g stroke="url(#g-rain)" stroke-width="3" stroke-linecap="round">
+        <line x1="24" y1="48" x2="23" y2="51.5"/>
+        <line x1="33" y1="48" x2="32" y2="51.5"/>
+        <line x1="42" y1="48" x2="41" y2="51.5"/>
+      </g>
+    </symbol>
+
+    <symbol id="wi-rain" viewBox="0 0 64 64">
+      <use href="#cloudShape" x="0" y="-8" fill="url(#g-cloud)"/>
+      <g stroke="url(#g-rain)" stroke-width="3.5" stroke-linecap="round">
+        <line x1="23" y1="46" x2="20.5" y2="54"/>
+        <line x1="32" y1="46" x2="29.5" y2="54"/>
+        <line x1="41" y1="46" x2="38.5" y2="54"/>
+        <line x1="50" y1="46" x2="47.5" y2="52" opacity=".7"/>
+      </g>
+    </symbol>
+
+    <symbol id="wi-heavy-rain" viewBox="0 0 64 64">
+      <use href="#cloudShape" x="0" y="-10" fill="url(#g-cloud-dim)"/>
+      <g stroke="url(#g-rain)" stroke-width="3.6" stroke-linecap="round">
+        <line x1="18" y1="44" x2="14.5" y2="54"/>
+        <line x1="27" y1="44" x2="23.5" y2="56"/>
+        <line x1="36" y1="44" x2="32.5" y2="55"/>
+        <line x1="45" y1="44" x2="41.5" y2="56"/>
+        <line x1="53" y1="44" x2="50" y2="52"/>
+      </g>
+    </symbol>
+
+    <symbol id="wi-snow" viewBox="0 0 64 64">
+      <use href="#cloudShape" x="0" y="-8" fill="url(#g-cloud)"/>
+      <g stroke="#5f9fc4" stroke-width="2.2" stroke-linecap="round">
+        <g transform="translate(23 51)"><line x1="-4" y1="0" x2="4" y2="0"/><line x1="0" y1="-4" x2="0" y2="4"/><line x1="-2.8" y1="-2.8" x2="2.8" y2="2.8"/><line x1="2.8" y1="-2.8" x2="-2.8" y2="2.8"/></g>
+        <g transform="translate(34 56)"><line x1="-3.5" y1="0" x2="3.5" y2="0"/><line x1="0" y1="-3.5" x2="0" y2="3.5"/><line x1="-2.5" y1="-2.5" x2="2.5" y2="2.5"/><line x1="2.5" y1="-2.5" x2="-2.5" y2="2.5"/></g>
+        <g transform="translate(45 50)"><line x1="-4" y1="0" x2="4" y2="0"/><line x1="0" y1="-4" x2="0" y2="4"/><line x1="-2.8" y1="-2.8" x2="2.8" y2="2.8"/><line x1="2.8" y1="-2.8" x2="-2.8" y2="2.8"/></g>
+      </g>
+    </symbol>
+
+    <symbol id="wi-thunder" viewBox="0 0 64 64">
+      <use href="#cloudShape" x="0" y="-10" fill="url(#g-cloud-dim)"/>
+      <path d="M35 34l-9 14h7.5l-3.5 12 12-16.5h-7.6l4-9.5z" fill="#ffd166" stroke="#eda92e" stroke-width="1" stroke-linejoin="round"/>
+      <g stroke="url(#g-rain)" stroke-width="3.2" stroke-linecap="round">
+        <line x1="18" y1="47" x2="15.5" y2="54"/>
+        <line x1="50" y1="47" x2="47.5" y2="54"/>
+      </g>
+    </symbol>
+
+    <!-- UI line icons -->
+    <symbol id="ui-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></symbol>
+    <symbol id="ui-fullscreen" viewBox="0 0 24 24"><path d="M8.5 3.5H3.5v5M15.5 3.5h5v5M8.5 20.5h-5v-5M15.5 20.5h5v-5"/></symbol>
+    <symbol id="ui-compress" viewBox="0 0 24 24"><path d="M3.5 8.5h5v-5M20.5 8.5h-5v-5M3.5 15.5h5v5M20.5 15.5h-5v5"/></symbol>
+    <symbol id="ui-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+    <symbol id="ui-chevron" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+    <symbol id="ui-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="ui-database" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.66 3.13 3 7 3s7-1.34 7-3V6M5 12v6c0 1.66 3.13 3 7 3s7-1.34 7-3v-6"/></symbol>
+    <symbol id="ui-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="ui-drop" viewBox="0 0 24 24"><path d="M12 3.5c3.2 4.2 5.5 7.2 5.5 10.2a5.5 5.5 0 0 1-11 0c0-3 2.3-6 5.5-10.2Z"/></symbol>
+    <symbol id="ui-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></symbol>
+    <symbol id="ui-wind" viewBox="0 0 24 24"><path d="M3 8h9.5a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h7.5a2.5 2.5 0 1 1-2.5 2.5"/></symbol>
+    <symbol id="ui-shirt" viewBox="0 0 24 24"><path d="M8.5 4L12 6l3.5-2 4 2.8-2.2 3.8-2.1-1.2V20h-6.4V9.4L6.7 10.6 4.5 6.8 8.5 4Z"/></symbol>
+    <symbol id="ui-alert" viewBox="0 0 24 24"><path d="M12 3.5l9.2 16.5H2.8L12 3.5Z"/><path d="M12 9.5v4.8"/><circle cx="12" cy="17" r=".8" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="ui-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3Z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></symbol>
+    <symbol id="ui-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+    <symbol id="ui-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="ui-settings" viewBox="0 0 24 24"><path d="M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/></symbol>
+    <symbol id="ui-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5"/></symbol>
+  </defs>
+</svg>
+
+<div class="screen" id="screen">
+
+  <!-- Top bar -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 48 48">
+          <defs>
+            <linearGradient id="brandBg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#2f7bf0"/><stop offset="1" stop-color="#1450b8"/>
+            </linearGradient>
+          </defs>
+          <rect x="1" y="1" width="46" height="46" rx="14" fill="url(#brandBg)"/>
+          <circle cx="18" cy="18" r="7" fill="#ffd166"/>
+          <path d="M14 35h21a7 7 0 0 0 1.2-13.9A11 11 0 0 0 15 22.2 6.4 6.4 0 0 0 14 35Z" fill="#f2fbff"/>
+        </svg>
+      </div>
+      <h1><span id="brandCity">温州</span><span class="brand-sep">·</span>未来七天天气</h1>
+    </div>
+
+    <div class="topbar-right">
+      <div class="clock" aria-label="当前时间">
+        <span class="clock-time" id="clockTime">--:--:--</span>
+        <span class="clock-date" id="clockDate">----</span>
+      </div>
+      <span class="topbar-sep" aria-hidden="true"></span>
+      <label class="select-chip" title="切换城市">
+        <svg class="ui-icon"><use href="#ui-pin"/></svg>
+        <select id="citySelect" aria-label="选择城市"></select>
+        <svg class="ui-icon chevron"><use href="#ui-chevron"/></svg>
+      </label>
+      <button type="button" class="chip source-chip" id="sourceBtn" title="设置数据源">
+        <span class="status-dot" id="sourceDot"></span>
+        <span class="chip-label">数据源</span>
+        <span class="chip-value" id="sourceChipName">加载中</span>
+        <svg class="ui-icon"><use href="#ui-settings"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="refreshBtn" title="立即刷新" aria-label="立即刷新">
+        <svg class="ui-icon"><use href="#ui-refresh"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="fullscreenBtn" title="进入全屏" aria-label="全屏">
+        <svg class="ui-icon"><use id="fullscreenIcon" href="#ui-fullscreen"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Hero -->
+  <section class="hero card" aria-label="本周天气概览">
+    <div class="hero-top">
+      <div class="hero-today">
+        <div class="hero-label" id="todayLabel">今日天气</div>
+        <div class="hero-row">
+          <div class="ov-icon" id="todayIcon"></div>
+          <div class="ov-temp"><span id="todayTemp">--</span><span class="deg">°</span></div>
+          <div class="ov-cond" id="todayCond">加载中</div>
+        </div>
+        <div class="ov-sub" id="todaySub">正在获取最新气象数据…</div>
+      </div>
+      <div class="hero-summary">
+        <div class="hero-eyebrow-row">
+          <span class="eyebrow">本周天气节奏</span>
+          <span class="notice-pill" id="dataNotice" hidden></span>
+        </div>
+        <h2 id="heroHeadline">正在获取天气数据…</h2>
+        <p id="heroRhythm">—</p>
+      </div>
+    </div>
+    <div class="ov-stats">
+      <div class="ov-stat"><span class="k">周最高</span><span class="v warm" id="statMax">--</span><span class="s" id="statMaxSub">—</span></div>
+      <div class="ov-stat"><span class="k">周最低</span><span class="v cool" id="statMin">--</span><span class="s" id="statMinSub">—</span></div>
+      <div class="ov-stat"><span class="k">降水峰值</span><span class="v cool" id="statPop">--</span><span class="s" id="statPopSub">—</span></div>
+      <div class="ov-stat"><span class="k">紫外线峰值</span><span class="v amber" id="statUV">--</span><span class="s" id="statUVSub">—</span></div>
+    </div>
+  </section>
+
+  <!-- Risk -->
+  <section class="risk-bar" aria-label="风险提示">
+    <div class="risk-bar-head">
+      <h3>风险提示</h3>
+      <span class="advice-note" id="riskSub">自动识别 · 非官方预警</span>
+    </div>
+    <div class="risk-list" id="riskList"></div>
+  </section>
+
+  <!-- Main -->
+  <main class="main-stack">
+    <section class="section" aria-label="逐日速览">
+      <div class="sec-head">
+        <div>
+          <h3 class="sec-title">未来 7 天</h3>
+          <p class="sec-sub" id="daysSub">逐日天气一览，点击卡片查看对应时段详情</p>
+        </div>
+      </div>
+      <ul class="day-cards" id="dayCards" aria-label="逐日速览"></ul>
+    </section>
+
+    <section class="chart-card" aria-label="气温与降水走势">
+      <div class="card-head">
+        <div class="card-title">
+          <h3>气温与降水</h3>
+          <span class="card-sub" id="chartSub">最高 / 最低气温（℃）与降水概率（%）</span>
+        </div>
+        <div class="chart-legend">
+          <span><i class="lg hi"></i>最高温</span>
+          <span><i class="lg lo"></i>最低温</span>
+          <span><i class="lg pop"></i>降水概率</span>
+        </div>
+      </div>
+      <div class="chart-body" id="chartBody">
+        <svg id="trendChart" class="trend-svg" role="img" aria-describedby="forecastRows" aria-label="未来七天最高温、最低温与降水概率走势图"></svg>
+        <div class="chart-empty" id="chartEmpty" hidden>暂无图表数据</div>
+      </div>
+    </section>
+
+    <section class="section" aria-label="每日天气详情">
+      <div class="sec-head">
+        <div>
+          <h3 class="sec-title">每日详情</h3>
+          <p class="sec-sub">天气、气温、风力、降水、紫外线，以及逐日穿衣与防晒建议</p>
+        </div>
+        <span class="live-tag"><span class="live-dot"></span><span id="updatedShort">更新中</span></span>
+      </div>
+      <div class="detail-card">
+        <div class="forecast-table" role="grid" aria-label="未来七天天气预报与出行建议">
+          <div class="ft-head" role="row">
+            <span role="columnheader">日期 · 星期</span>
+            <span role="columnheader">天气状况</span>
+            <span role="columnheader">气温 高/低</span>
+            <span role="columnheader">风力风向</span>
+            <span role="columnheader">降水概率</span>
+            <span role="columnheader">紫外线</span>
+            <span role="columnheader">穿衣建议</span>
+            <span role="columnheader">防晒建议</span>
+          </div>
+          <div class="ft-body" id="forecastRows" role="rowgroup"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span class="foot-left" id="attributionText">数据来源：加载中…</span>
+    <span class="foot-right">
+      <span id="cacheState">—</span>
+      <span class="sep">·</span>
+      <span id="nextRefresh">自动刷新 --:--</span>
+      <span class="sep">·</span>
+      <span>天气预报存在不确定性，仅供参考</span>
+    </span>
+  </footer>
+</div>
+
+<!-- Loading / error veils -->
+<div class="loading-veil" id="loadingVeil" role="status" aria-live="polite">
+  <div class="loader">
+    <div class="loader-ring"></div>
+    <p class="loader-title">正在获取天气数据</p>
+    <p class="loader-sub" id="loadingSub">首次加载可能需要几秒，请稍候…</p>
+  </div>
+</div>
+
+<div class="error-veil" id="errorVeil" hidden role="alertdialog" aria-modal="true" aria-labelledby="errorTitle" aria-describedby="errorMessage">
+  <div class="error-card card">
+    <div class="error-icon"><svg class="ui-icon"><use href="#ui-alert"/></svg></div>
+    <h2 id="errorTitle">暂时无法获取天气数据</h2>
+    <p class="error-msg" id="errorMessage">—</p>
+    <ul class="error-attempts" id="errorAttempts" hidden></ul>
+    <p class="error-hint">请检查网络连接或数据源配置；也可以先切换到内置的「演示数据（离线）」继续浏览。</p>
+    <div class="error-actions">
+      <button type="button" class="btn primary" id="errorRetryBtn"><svg class="ui-icon"><use href="#ui-refresh"/></svg>重新加载</button>
+      <button type="button" class="btn ghost" id="errorMockBtn">使用演示数据</button>
+    </div>
+  </div>
+</div>
+
+<!-- Data source settings drawer -->
+<div class="drawer-overlay" id="drawerOverlay" hidden>
+  <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle">
+    <div class="drawer-head">
+      <div>
+        <div class="eyebrow">数据源</div>
+        <h2 id="drawerTitle">数据源设置</h2>
+      </div>
+      <button type="button" class="icon-btn" id="drawerClose" aria-label="关闭数据源设置"><svg class="ui-icon"><use href="#ui-close"/></svg></button>
+    </div>
+    <div class="drawer-scroll">
+      <p class="drawer-desc">选择要使用的数据源并填写配置。保存后立即生效，配置会写入本地设置文件，重启容器后仍然保留。</p>
+      <div class="source-list" id="sourceList" role="radiogroup" aria-label="数据源"></div>
+      <div class="config-form" id="configForm"></div>
+      <div class="drawer-options">
+        <label class="check-row">
+          <input type="checkbox" id="drawerFallback">
+          <span class="check-box" aria-hidden="true"><svg class="ui-icon"><use href="#ui-check"/></svg></span>
+          <span class="check-text"><b>自动故障转移</b><small>首选源请求失败时，自动尝试其他已配置的数据源</small></span>
+        </label>
+        <div class="storage-note" id="storageNote"></div>
+      </div>
+      <div class="drawer-error" id="drawerError" hidden></div>
+    </div>
+    <div class="drawer-foot">
+      <div class="drawer-note">当前选择：<b id="drawerPickedName">—</b></div>
+      <div class="drawer-actions">
+        <button type="button" class="btn ghost" id="drawerCancel">取消</button>
+        <button type="button" class="btn primary" id="drawerApply">保存并应用</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
+<div class="chart-tip" id="chartTip" hidden></div>
+
+<script src="/assets/app.js" defer></script>
+</body>
+</html>

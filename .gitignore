@@ -1,0 +1,20 @@
+# Local build output
+bin/
+dist/
+*.exe
+*.test
+*.out
+
+# Local environment / secrets / web-UI settings
+.env
+.env.local
+data/
+
+# Local verification artifacts & workspace memory
+.shots/
+.chrome-profile/
+.workbuddy/
+*.log
+*.miora
+.DS_Store
+Thumbs.db

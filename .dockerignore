@@ -1,0 +1,23 @@
+# Build context hygiene
+.git
+.gitignore
+.dockerignore
+Dockerfile*
+docker-compose*.yml
+compose.ghcr.yaml
+README.md
+docs/
+Makefile
+.env
+.env.*
+bin/
+dist/
+tmp/
+data/
+.shots/
+.chrome-profile/
+.workbuddy/
+*.log
+*.exe
+*.json
+!package.json

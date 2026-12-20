@@ -1,0 +1,32 @@
+services:
+  weather-bigscreen:
+    build:
+      context: .
+      args:
+        VERSION: ${VERSION:-3.0.0}
+    image: weather-bigscreen:${VERSION:-latest}
+    container_name: weather-bigscreen
+    ports:
+      - "${PORT:-8080}:8080"
+    environment:
+      WEATHER_ADDR: ":8080"
+      WEATHER_DEFAULT_CITY: ${WEATHER_DEFAULT_CITY:-wenzhou}
+      WEATHER_DEFAULT_SOURCE: ${WEATHER_DEFAULT_SOURCE:-open-meteo}
+      WEATHER_FALLBACK_SOURCES: ${WEATHER_FALLBACK_SOURCES:-open-meteo,qweather,openweathermap,mock}
+      WEATHER_ENABLE_FALLBACK: ${WEATHER_ENABLE_FALLBACK:-true}
+      WEATHER_CACHE_TTL: ${WEATHER_CACHE_TTL:-10m}
+      WEATHER_HTTP_TIMEOUT: ${WEATHER_HTTP_TIMEOUT:-12s}
+      OPEN_METEO_BASE_URL: ${OPEN_METEO_BASE_URL:-https://api.open-meteo.com/v1}
+      OPEN_METEO_API_KEY: ${OPEN_METEO_API_KEY:-}
+      QWEATHER_API_KEY: ${QWEATHER_API_KEY:-}
+      QWEATHER_API_HOST: ${QWEATHER_API_HOST:-}
+      OPENWEATHERMAP_API_KEY: ${OPENWEATHERMAP_API_KEY:-}
+      OPENWEATHERMAP_BASE_URL: ${OPENWEATHERMAP_BASE_URL:-https://api.openweathermap.org/data/3.0}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
+      WEATHER_SETTINGS_FILE: ${WEATHER_SETTINGS_FILE:-/app/data/settings.json}
+    volumes:
+      - weather-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  weather-data:
