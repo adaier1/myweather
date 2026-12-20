@@ -1,6 +1,6 @@
 # 直接拉取 GHCR 镜像部署，不需要 .env 文件，也没有任何 ${...} 变量引用。
 # 用法：docker compose -f compose.ghcr.yaml up -d
-# API Key 等敏感配置请在网页右上角「数据源」中设置，会持久化到 weather-data 卷，
+# API Key 等敏感配置请在网页右上角「数据源」中设置，会持久化到宿主机 ./data 目录，
 # 无需写入本文件；这里只保留不含密钥的运行默认值。
 
 services:
@@ -22,8 +22,5 @@ services:
       OPEN_METEO_BASE_URL: "https://api.open-meteo.com/v1"
       OPENWEATHERMAP_BASE_URL: "https://api.openweathermap.org/data/3.0"
     volumes:
-      - weather-data:/app/data     # 网页里保存的数据源配置持久化在此
+      - ./data:/app/data           # 宿主机 ./data，网页保存的配置持久化在此
     restart: unless-stopped
-
-volumes:
-  weather-data:

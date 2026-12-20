@@ -16,7 +16,7 @@
 - **气温与降水走势图**：内嵌 SVG 双折线（最高 / 最低温）+ 降水概率柱，图例、悬浮十字线与详情浮层，选中日期高亮。
 - **每日详情表**：浅色细分隔线的 8 列网格——日期·星期、天气状况、气温 高/低、风力风向、降水概率（进度条）、紫外线（`数值 · 单字等级` 分级胶囊徽标，弱 / 中 / 高 / 强 / 极 依次为绿 / 琥珀 / 红 / 红 / 紫，全列统一宽度且文字居中）、穿衣建议、防晒建议；选中行浅蓝底 + 3px 左侧强调条，建议文案按日生成；≤900px 自动改为卡片式排布。
 - **网页内直接设置数据源**：点击右上角「数据源」→ 选择适配器 → 填写 API Key / API Host / API 地址 → 保存并应用；可勾选自动故障转移，可一键清除已保存的密钥。密钥只写不读，页面与接口不回显明文。
-- **配置持久化**：网页保存的设置写入 `/app/data/settings.json`（Docker 命名卷 `weather-data`），重启容器后仍然生效；环境变量作为初始默认值，网页设置优先。
+- **配置持久化**：网页保存的设置写入 `/app/data/settings.json`，由挂载到该目录的宿主机目录或 Docker 卷保存，重启容器后仍然生效；环境变量作为初始默认值，网页设置优先。
 - **可切换数据源适配器**：设置面板提供 Open-Meteo（免密钥，默认）、和风天气、OpenWeatherMap 三个可配置适配器，统一 REST 输出；离线演示数据仅作为服务端回退链末位兜底，不在设置面板中列出。
 - **故障转移与缓存**：首选源失败时按回退链自动尝试其他已配置源；全部失败时返回上次缓存；页面用琥珀色提示明确标注「已回退 / 缓存数据 / 演示数据」。
 - **数据驱动的建议**：逐日穿衣、防晒建议（展示在详情表对应列），周统计、天气节奏文案、风险提示全部由预报数据动态生成，不针对某个城市写死。
@@ -53,11 +53,8 @@ services:
       OPEN_METEO_BASE_URL: "https://api.open-meteo.com/v1"
       OPENWEATHERMAP_BASE_URL: "https://api.openweathermap.org/data/3.0"
     volumes:
-      - weather-data:/app/data     # 网页里保存的数据源配置持久化在此
+      - ./data:/app/data           # 宿主机 ./data，网页保存的配置持久化在此
     restart: unless-stopped
-
-volumes:
-  weather-data:
 ```
 
 ```bash
@@ -67,7 +64,7 @@ docker compose -f compose.ghcr.yaml logs -f weather-bigscreen
 docker compose -f compose.ghcr.yaml down
 ```
 
-> 数据源 API Key 等敏感项不写进文件，在网页右上角「数据源」里设置，会写入容器内 `/app/data/settings.json`，由命名卷 `weather-data` 持久化。`docker compose -f compose.ghcr.yaml down` 不会丢失；只有显式加 `-v` 才会删除该卷。
+> 数据源 API Key 等敏感项不写进文件，在网页右上角「数据源」里设置，会写入宿主机 `./data/settings.json`（容器内 `/app/data/settings.json`）。`data/` 已加入 `.gitignore`，不会被提交；`docker compose -f compose.ghcr.yaml down` 不会删除该目录。
 
 ### 2. Docker CLI
 
@@ -75,11 +72,11 @@ docker compose -f compose.ghcr.yaml down
 docker build --build-arg VERSION=3.0.0 -t weather-bigscreen:3.0.0 .
 docker run -d --name weather-bigscreen \
   -p 8080:8080 \
-  -v weather-data:/app/data \
+  -v ./data:/app/data \
   weather-bigscreen:3.0.0
 ```
 
-> 不依赖 `.env`：默认数据源 Open-Meteo 免密钥，其它数据源在网页里设置即可。容器内始终监听 `8080`（由 `WEATHER_ADDR=:8080` 指定），宿主机端口由 `-p` 左侧决定。
+> 不依赖 `.env`：默认数据源 Open-Meteo 免密钥，其它数据源在网页里设置即可。容器内始终监听 `8080`（由 `WEATHER_ADDR=:8080` 指定），宿主机端口由 `-p` 左侧决定。Windows 上若 `-v ./data` 无法解析，换成绝对路径如 `-v C:/Users/admin/Desktop/weather/data:/app/data`。
 
 ### 3. 本地直接运行
 
@@ -120,7 +117,7 @@ docker compose -f compose.ghcr.yaml pull && docker compose -f compose.ghcr.yaml 
 docker compose -f compose.ghcr.yaml down
 ```
 
-其中端口固定 `8080:8080`，运行默认值直接写在 `environment:` 中；数据源 API Key 等敏感项不写进文件，仍在网页右上角「数据源」里填写，由命名卷 `weather-data` 持久化。若需要固定到某个版本，把 `image` 的 `latest` 改成对应的版本标签即可。
+其中端口固定 `8080:8080`，运行默认值直接写在 `environment:` 中；数据源 API Key 等敏感项不写进文件，仍在网页右上角「数据源」里填写，由宿主机 `./data` 目录持久化。若需要固定到某个版本，把 `image` 的 `latest` 改成对应的版本标签即可。
 
 ---
 
@@ -397,7 +394,7 @@ internal/weather.Service
         ├─ 当前生效数据源（运行时可切换，配置变更后重建适配器并清空缓存）
         ├─ 内存缓存（TTL，支持强制刷新与过期兜底）
         ├─ 回退链与健康快照
-        ├─ internal/settings.Store → /app/data/settings.json（Docker 命名卷持久化）
+        ├─ internal/settings.Store → /app/data/settings.json（宿主机 ./data 绑定挂载持久化）
         │
         ├─ Adapter.Fetch(ctx, ForecastRequest) → RawForecast
         │     ├─ OpenMeteoAdapter       GET {OPEN_METEO_BASE_URL}/forecast
@@ -493,7 +490,7 @@ make docker-up               # docker compose up -d --build
 - **OpenWeatherMap** 使用 One Call 3.0，需要在控制台开通对应订阅；免费 2.5 版 Key 调用会返回 `401`，此时会自动回退（若启用回退）。其 `alerts` 会作为官方预警优先展示。
 - **和风天气** 需要 API Key 与账号专属 API Host；7 天接口不提供降水概率，前端显示 `—`，图表不绘制该日降水柱，风险提示改用降水量与天气现象判断。
 - **Open-Meteo** 免费层面向非商业用途；商业使用请遵守其条款并填写 API Key。
-- **设置文件与密钥**：网页保存的 API Key 以明文存放在 `WEATHER_SETTINGS_FILE`（默认 `/app/data/settings.json`，权限 0600，位于 Docker 命名卷 `weather-data` 中）。请保护好宿主机与 Docker 卷的访问权限；`GET /api/v1/settings` 与页面永远不会返回密钥明文。
+- **设置文件与密钥**：网页保存的 API Key 以明文存放在 `WEATHER_SETTINGS_FILE`（默认 `/app/data/settings.json`，权限 0600；GHCR 部署时位于宿主机 `./data`，本地构建用的 `docker-compose.yml` 则位于 Docker 命名卷 `weather-data` 中）。请保护好宿主机目录与 Docker 卷的访问权限；`GET /api/v1/settings` 与页面永远不会返回密钥明文。
 - **官方预警**：仅当上游适配器提供预警数据时才会出现并标记「官方」；其余「风险提示」由预报数据自动识别，不构成官方气象预警，请以当地气象台发布为准。
 - **演示数据**：`mock` 适配器按城市纬度、季节与日期确定性生成数据，用于断网演示与界面调试，不代表真实天气预报。
 - 通过网页 `PUT /api/v1/settings` 保存的数据源选择与配置会持久化并在重启后恢复；仅通过 `PUT /api/v1/source` 的快速切换不写文件，重启后以持久化设置为准。
